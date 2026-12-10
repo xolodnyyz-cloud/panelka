@@ -4,7 +4,7 @@ from aiogram import Bot, Dispatcher, F, Router
 from aiogram.filters import CommandStart, Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton, FSInputFile
+from aiogram.types import Message, CallbackQuery, InlineKeyboardMarkup, InlineKeyboardButton
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 
@@ -14,9 +14,8 @@ ADMIN_BOT_TOKEN = "9158167406:AAGk5Ju2BlNOeKmtteVuSVAaLDwgSW7s9Ro"
 ADMIN_ID = 8487243203
 TEAM_LINK = "https://t.me/+jxeQdEr9QBw3NzIy"
 
-# --- ОДНА КАРТИНКА НА ВСЁ ---
-# Убедись, что файл bot_photo.jpg лежит в той же папке, что и main.py
-PHOTO = FSInputFile("bot_photo.jpg")
+# --- ССЫЛКА НА КАРТИНКУ ---
+PHOTO = "https://i.imgur.com/kk8nfKO.jpeg"
 
 # --- ИНИЦИАЛИЗАЦИЯ ---
 logging.basicConfig(level=logging.INFO)
@@ -256,7 +255,7 @@ async def reject_user(callback: CallbackQuery):
     except Exception as e:
         await callback.answer(f"Ошибка отправки: {e}", show_alert=True)
 
-# --- РАССЫЛКА ---
+# --- РАССЫЛКА (ЧЕРЕЗ ЮЗЕР-БОТА) ---
 @admin_router.callback_query(F.data == "broadcast")
 async def broadcast_start(callback: CallbackQuery, state: FSMContext):
     if callback.from_user.id != ADMIN_ID: return
@@ -273,9 +272,19 @@ async def broadcast_send(message: Message, state: FSMContext):
     fail = 0
     status_msg = await message.answer("Начинаю рассылку... ⏳")
     
+    prefix = "📢 <b>СООБЩЕНИЕ ОТ ПАПОЧКИ:</b>\n\n"
+    
     for user_id in list(users_db.keys()):
         try:
-            await message.copy_to(chat_id=user_id)
+            if message.photo:
+                photo_id = message.photo[-1].file_id
+                original_text = message.caption or ""
+                new_caption = prefix + original_text
+                await user_bot.send_photo(chat_id=user_id, photo=photo_id, caption=new_caption, parse_mode=ParseMode.HTML)
+            elif message.text:
+                new_text = prefix + message.text
+                await user_bot.send_message(chat_id=user_id, text=new_text, parse_mode=ParseMode.HTML)
+            
             count += 1
             await asyncio.sleep(0.1)
         except Exception as e:
